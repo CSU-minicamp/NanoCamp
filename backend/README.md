@@ -107,7 +107,7 @@ app.mjs            解析 URL（decodeURI，保留 %2F）→ 拒绝非法路径
 
 ### 3.5 密码
 
-- scrypt，参数写进哈希本身（`scrypt$N$r$p$salt$hash`），以后调高成本不影响旧记录。
+- scrypt（N=2^16、r=8 ⇒ 每次约 64 MB / 0.4 s），参数写进哈希本身（`scrypt$N$r$p$salt$hash`），调高成本不影响旧记录。
 - 「邮箱不存在 / 没设过密码 / 密码错」对外**都是** `credentials_invalid`，且不存在时也跑一次同成本的哈希 ——
   否则响应时间就是一个账号枚举接口。
 

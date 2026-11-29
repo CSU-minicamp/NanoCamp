@@ -552,7 +552,7 @@ test('邮箱规范化与格式校验', () => {
 
 test('密码哈希可以往返校验，且每次哈希都不同', async () => {
   const hash = await hashPassword('good-password-2026');
-  assert.match(hash, /^scrypt\$16384\$8\$1\$[^$]+\$[^$]+$/);
+  assert.match(hash, /^scrypt\$65536\$8\$1\$[^$]+\$[^$]+$/);
   assert.equal(await verifyPassword('good-password-2026', hash), true);
   assert.equal(await verifyPassword('wrong-password-2026', hash), false);
   assert.notEqual(await hashPassword('good-password-2026'), hash, '应使用随机盐');

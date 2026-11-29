@@ -98,10 +98,21 @@ function assertAvailable(){
 }
 
 // ---------------- 密码 ----------------
-// scrypt 参数按 Node 文档的常用档位取。
-// 存储格式自带参数（scrypt$N$r$p$salt$hash），以后调高成本也能同时验证旧记录。
+// scrypt 参数：N=2^16、r=8 ⇒ 每次哈希约 64 MB、单核约 0.4 s。
+// 存储格式自带参数（scrypt$N$r$p$salt$hash），所以调高档位后**旧记录仍能验证**，不必强制改密。
+// 并发上限由 libuv 线程池决定（默认 4），即最多 4 个同时算 ⇒ 峰值约 256 MB。
 const scryptAsync = promisify(scrypt);
-const SCRYPT = {N: 16384, r: 8, p: 1, keylen: 64};
+const SCRYPT = {N: 65536, r: 8, p: 1, keylen: 64};
+
+/**
+ * scrypt 需要的内存 = 128 * N * r 字节。Node 的默认上限只有 32 MB，
+ * 超过就直接抛 ERR_CRYPTO_INVALID_SCRYPT_PARAMS，所以必须按「实际参数」显式给。
+ * 校验时 N/r 来自存储串（可能是老的 16384），不能用当前常量算。
+ * @param {number} N 成本参数。
+ * @param {number} r 块大小。
+ * @returns {number} 允许的最大内存（留一倍余量）。
+ */
+const scryptMaxmem = (N, r) => 128 * N * r * 2;
 
 /** 密码长度边界在 common/limits.mjs —— 模板的 minlength/maxlength 也从那里取，只有一处默认值。 */
 
@@ -112,7 +123,7 @@ const SCRYPT = {N: 16384, r: 8, p: 1, keylen: 64};
  */
 export async function hashPassword(password){
   const salt = randomBytes(16);
-  const key = await scryptAsync(password, salt, SCRYPT.keylen, {N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p});
+  const key = await scryptAsync(password, salt, SCRYPT.keylen, {N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: scryptMaxmem(SCRYPT.N, SCRYPT.r)});
   return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64url')}$${key.toString('base64url')}`;
 }
 
@@ -130,7 +141,9 @@ export async function verifyPassword(password, stored){
   const expected = Buffer.from(hash, 'base64url');
   if(!expected.length)
     return false;
-  const actual = await scryptAsync(password, Buffer.from(salt, 'base64url'), expected.length, {N: Number(N), r: Number(r), p: Number(p)});
+  const actual = await scryptAsync(password, Buffer.from(salt, 'base64url'), expected.length, {
+    N: Number(N), r: Number(r), p: Number(p), maxmem: scryptMaxmem(Number(N), Number(r))
+  });
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
