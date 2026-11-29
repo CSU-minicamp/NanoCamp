@@ -2,7 +2,25 @@ import { site } from '../content/site.mjs';
 import { metadata } from './metadata.mjs';
 import { galleryDialog } from './recap.mjs';
 
-export const esc = (value = '') => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+import {esc} from '../common/text.mjs';
+
+export {esc};
+
+export const defaultAccountAvatar = () => '<img class="account-avatar-image" src="/images/default-account-avatar.png" alt="" width="256" height="256" decoding="async">';
+export const accountAvatar = id => Number.isSafeInteger(Number(id))&&Number(id)>0?`<img class="account-avatar-image" src="/api/users/${Number(id)}/avatar" alt="" width="256" height="256" decoding="async">`:defaultAccountAvatar();
+export const avatarGlyph = () => '<svg class="avatar-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.9"/><path d="M4.7 20.4c.9-3.9 3.8-6 7.3-6s6.4 2.1 7.3 6"/></svg>';
+
+// 右上角的账号入口：**永远是一个圆形**，与站内其它圆形控件一致。
+//
+//   未登录 —— 主题色实心圆，里面两个白字「登录」；
+//   已登录 —— 白底圆 + 人像。
+//
+// 两种形态都写在这份 HTML 里，画哪一个由 <html data-account> 决定（见 public/base.js）：
+// 服务端渲染不出登录态，所以先按未登录输出，拿到会话后再改标记。
+// data-header-account / data-account-entry 两个钩子都留着：前者给 forum-nav.js 挂角标，后者给对账脚本定位。
+export function accountEntry(){
+  return `<div class="account-menu" data-account-menu><a class="header-account" href="/login/" data-account-entry data-header-account aria-label="登录 NanoCamp"><span class="account-avatar"><span class="account-label" data-account-label aria-hidden="true">登录</span>${avatarGlyph()}<span data-unread-count hidden></span></span></a><div class="account-card" data-account-card><a href="/profile/" data-account-settings><svg class="account-card-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.6" r="3.9"/><path d="M4.7 20.4c.9-3.9 3.8-6 7.3-6s6.4 2.1 7.3 6"/></svg><span class="account-card-label">账号设置</span><svg class="account-card-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l5.5 6-5.5 6"/></svg></a><a href="/profile/" data-account-forum><svg class="account-card-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 5.6h15.2v10.1h-9.1L6.2 19v-3.3H4.4z"/><path d="M8.6 9.3h6.8M8.6 12.3h4.4"/></svg><span class="account-card-label">社区主页</span><svg class="account-card-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6l5.5 6-5.5 6"/></svg></a></div></div>`;
+}
 export function safeUrl(value, local = false) {
   if (typeof value !== 'string' || !value.trim()) return null;
   if (local && /^\/(?!\/)/.test(value) && !/[\\\r\n]/.test(value)) return value;
@@ -18,8 +36,8 @@ export function logoMark(kind = 'wordmark', classes = '', lazy = false) {
   let source = safeUrl(symbol ? site.symbol : site.logo, true);
   let crop = symbol ? null : (kind === 'signature' ? site.signatureCrop : site.logoCrop);
   let imageAttributes = '';
-  // These derivatives use the supplied originals and the existing wordmark crop.
-  // Custom images or crop settings continue to use their own source unchanged.
+  // 这几个衍生图用的是原有素材与既定的字标裁切；
+  // 换成自定义图片或裁切参数时，走各自的原图，不受影响。
   if (kind === 'wordmark' && source === '/images/nanocamp-wordmark.png' && Array.isArray(crop) && crop.join(',') === '48,438,1170,290,1254') {
     source = '/images/nanocamp-wordmark-468.webp';
     crop = [0, 0, 1170, 290, 1170];
@@ -34,18 +52,23 @@ export function logoMark(kind = 'wordmark', classes = '', lazy = false) {
 }
 
 export const arrowIcon = (external = false) => `<svg class="link-arrow" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="${external ? 'M5 15 15 5M5 5h10v10' : 'M3 10h13m-5-5 5 5-5 5'}"/></svg>`;
-export const joinButton = (label = '加入社区', classes = '') => `<button type="button" class="button button-primary ${classes}" data-join><span class="button-label">${label}</span><span class="button-plus" aria-hidden="true">+</span></button><a class="button button-primary join-fallback ${classes}" href="/faq/#join-channel">${label}<span aria-hidden="true">↗</span></a>`;
+// 图标统一从 /images/interface-icons.svg 取，不在模板里重画一份。
+export function uiIcon(kind, classes = '') {
+  const name = ['home','minicamp','activities','projects','community','forum','partners','search','join','chat','calendar'].includes(kind) ? kind : 'home';
+  return `<svg class="ui-icon ${classes}" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="/images/interface-icons.svg#icon-${name}"></use></svg>`;
+}
+export const joinButton = (label = '加入社区', classes = '') => `<button type="button" class="button button-primary ${classes}" data-join>${uiIcon('join', 'button-community-icon')}<span class="button-label">${label}</span><span class="button-plus" aria-hidden="true">+</span></button><a class="button button-primary join-fallback ${classes}" href="/faq/#join-channel">${uiIcon('join', 'button-community-icon')}${label}<span aria-hidden="true">↗</span></a>`;
 export const pageLink = (href, label, classes = '') => `<a class="button button-secondary ${classes}" href="${href}"><span class="button-label">${label}</span>${arrowIcon()}</a>`;
-// Section headings carry the hierarchy; keep the shared call signature.
+// 层级靠各节自己的标题表达，这里保留空标签以维持统一调用签名。
 export const eyebrow = () => '';
 
 export function header(active) {
   return `<a class="skip-link" href="#main">跳到主要内容</a><header class="site-header"><div class="container header-inner">
     <a class="brand" href="/" aria-label="NanoCamp 首页">${wordmark()}</a>
     <nav class="desktop-nav" aria-label="主导航" data-nav="desktop">${desktopNavigation(active)}</nav>
-    <div class="header-actions">${active === 'community' ? '<a class="button button-primary button-small" href="#contact">联系我们</a>' : joinButton(site.join.qrCode || site.join.contact ? '加入社区' : '加入方式', 'button-small')}<button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="打开导航菜单"><span></span><span></span></button></div>
+    <div class="header-actions">${active === 'community' ? `<a class="button button-primary button-small" href="#contact">${uiIcon('chat', 'button-community-icon')}联系我们</a>` : joinButton(site.join.qrCode || site.join.contact ? '加入社区' : '加入方式', 'button-small')}${accountEntry()}<button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="mobile-nav" aria-label="打开导航菜单"><span></span><span></span></button></div>
     <nav id="mobile-nav" class="mobile-nav" aria-label="手机导航" data-nav="mobile" hidden>${mobileNavigation(active)}</nav>
-  </div></header>`;
+  </div><script defer src="/forum-nav.js"></script></header>`;
 }
 
 // 站内导航的数据源是 public/base.js：客户端由它统一渲染，
@@ -57,6 +80,7 @@ const navLinks = [
   { key: 'activities', href: '/activities/', label: '活动' },
   { key: 'projects', href: '/projects/', label: '作品' },
   { key: 'community', href: '/community/', label: '社区' },
+  { key: 'forum', href: '/forum/', label: '论坛' },
   { key: 'partners', href: '/partners/', label: '合作' },
   { key: 'search', href: '/search/', label: '站内搜索', search: true }
 ];
@@ -65,9 +89,9 @@ const navLinks = [
 function navLink(link, active, label = link.label) {
   const current = (active || 'home') === link.key ? ' aria-current="page"' : '';
   if (link.search) {
-    return `<a href="${link.href}" class="nav-search" aria-label="站内搜索"${current} data-search-shortcut><svg class="nav-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="nav-search-label">${label}</span></a>`;
+    return `<a href="${link.href}" class="nav-search" aria-label="站内搜索"${current} data-search-shortcut>${uiIcon('search', 'nav-search-icon')}<span class="nav-search-label">${label}</span></a>`;
   }
-  return `<a href="${link.href}"${current}>${label}</a>`;
+  return `<a href="${link.href}"${current} class="nav-destination">${uiIcon(link.key, 'nav-symbol')}<span class="nav-item-label">${label}</span></a>`;
 }
 
 function desktopNavigation(active) {
@@ -93,10 +117,10 @@ export function media({ src, alt = '活动照片', label = '现场照片', id = 
   return `<div class="media-frame tone-${esc(theme)} ${esc(classes)} has-image"><a class="media-open" href="${esc(original)}" data-lightbox="${esc(original)}" data-caption="${esc(caption)}" data-album="${esc(album)}" data-album-label="${esc(albumLabel)}" aria-label="查看大图：${esc(alt)}"><img src="${esc(image)}" alt="${esc(alt)}" loading="lazy" decoding="async" data-media-image><span class="media-zoom" aria-hidden="true">${zoom}</span></a>${labelRow}</div>`;
 }
 
-export function joinSection() {
-  const available=Boolean(site.join.qrCode || site.join.contact);
-  const paperButton=joinButton(available ? '查看加入渠道' : '查看加入方式', 'button-small');
-  return '<section class="join-section join-shared" aria-labelledby="join-heading"><div class="container join-inner"><div class="join-copy"><h2 id="join-heading">下一个有趣的想法，<br>从遇见你开始。</h2><p>带上好奇心，来认识和你一起动手的伙伴。</p>' + (available ? joinButton('加入 NanoCamp') : pageLink('/community/','了解参与方式','button-white')) + '</div><div class="join-paper"><strong>See you<br>at NanoCamp.</strong>' + paperButton + '</div></div></section>';
+// 全站共用的邀请区块：首页和各页的「加入」小节都走这个组件。
+export function joinSection({ showAvailabilityNote = false } = {}) {
+  const available = Boolean(site.join.qrCode || site.join.contact);
+  return `<section class="join-section" aria-labelledby="join-heading"><div class="container join-inner"><div class="join-copy"><h2 id="join-heading">有想做的，<br>就会有人一起。</h2><p>说一句你想做什么，自然会有人接话。</p></div><div class="join-paper"><strong>See you<br>at NanoCamp.</strong><span>${showAvailabilityNote && !available ? '加入渠道尚未公布，可先阅读参与指南。' : '欢迎每一份好奇心。'}</span>${joinButton(available ? '查看加入渠道' : '查看加入方式', 'button-small')}</div></div></section>`;
 }
 
 export function shareButton(label = '复制页面链接') {
@@ -133,13 +157,13 @@ export function dialogs() {
 }
 
 export function documentPage({ title, description, active, body, route, noindex = false }) {
-  // 首页保留专属加入区；其余内容页和错误页在这里追加一次共用加入区。
+  // 首页在内容中放置共享加入区；其余内容页和错误页在这里追加一次。
   if (active && active !== 'search') body += joinSection();
   const fontAssets = '<link rel="preload" href="/fonts/nano-latin.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/nano-display-ui.woff2" as="font" type="font/woff2" crossorigin>';
-  const homeAssets = !active ? '<link rel="stylesheet" href="/hero.css"><link rel="stylesheet" href="/home.css">' : '';
+  const homeAssets = !active ? '<link rel="stylesheet" href="/hero.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/home-experiment.css">' : '';
   const partnerAssets = active === 'partners' ? '<script defer src="/partners.js"></script><script defer src="/partner-draft.js"></script><script defer src="/partner-scenes.js"></script>' : '';
   const favicon = safeUrl(site.symbol === '/images/nanocamp-symbol.png' ? '/images/nanocamp-favicon.png' : site.symbol, true);
   const workshop = ['resources', 'partners'].includes(active);
   const album = !active || ['minicamp','projects'].includes(active);
-  return `<!doctype html><html lang="zh-CN" class="no-js"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FAFAF6"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">${metadata({ title, description, route, noindex })}${favicon ? `<link rel="icon" type="image/png" href="${esc(favicon)}">` : ''}${fontAssets}<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/details.css"><link rel="stylesheet" href="/community.css"><link rel="stylesheet" href="/discovery.css">${album ? '<link rel="stylesheet" href="/gallery.css">' : ''}${album ? '<link rel="stylesheet" href="/projects.css">' : ''}${active === 'minicamp' || active === 'projects' ? '<link rel="stylesheet" href="/recap.css">' : ''}${workshop ? '<link rel="stylesheet" href="/workshop.css">' : ''}<link rel="stylesheet" href="/collage.css">${active === 'search' ? '<link rel="stylesheet" href="/search.css">' : ''}${active === 'partners' ? '<link rel="stylesheet" href="/partners.css"><link rel="stylesheet" href="/partner-draft.css"><link rel="stylesheet" href="/partner-scenes.css">' : ''}${homeAssets}<link rel="stylesheet" href="/interactions.css"><script defer src="/base.js"></script><script defer src="/app.js"></script><script defer src="/details.js"></script>${partnerAssets}<script defer src="/community.js"></script><script defer src="/discovery.js"></script>${album ? '<script defer src="/gallery.js"></script>' : ''}${active === 'minicamp' ? '<script defer src="/recap.js"></script>' : ''}${active === 'search' ? '<script type="module" src="/search.js"></script>' : ''}${workshop ? '<script defer src="/workshop.js"></script>' : ''}${!active ? '<script defer src="/hero.js"></script><script defer src="/home-advanced.js"></script><script defer src="/projects-scroll.js"></script>' : ''}</head><body id="top" data-page="${active || 'home'}">${header(active)}<main id="main">${body}</main>${footer(active)}${dialogs()}</body></html>`;
+  return `<!doctype html><html lang="zh-CN" class="no-js"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FAFAF6"><title>${esc(title)}</title><meta name="description" content="${esc(description)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">${metadata({ title, description, route, noindex })}${favicon ? `<link rel="icon" type="image/png" href="${esc(favicon)}">` : ''}${fontAssets}<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/details.css"><link rel="stylesheet" href="/community.css"><link rel="stylesheet" href="/discovery.css"><link rel="stylesheet" href="/nav-search-preview.css">${album ? '<link rel="stylesheet" href="/gallery.css">' : ''}${album ? '<link rel="stylesheet" href="/projects.css">' : ''}${active === 'minicamp' || active === 'projects' ? '<link rel="stylesheet" href="/recap.css">' : ''}${workshop ? '<link rel="stylesheet" href="/workshop.css">' : ''}<link rel="stylesheet" href="/collage.css">${active === 'search' ? '<link rel="stylesheet" href="/search.css">' : ''}${['login','profile','user'].includes(active) ? '<link rel="stylesheet" href="/auth.css">' : ''}${active === 'partners' ? '<link rel="stylesheet" href="/partners.css"><link rel="stylesheet" href="/partner-draft.css"><link rel="stylesheet" href="/partner-scenes.css">' : ''}<link rel="stylesheet" href="/interactions.css">${homeAssets}<script defer src="/base.js"></script><script defer src="/app.js"></script><script defer src="/details.js"></script>${partnerAssets}<script defer src="/community.js"></script><script defer src="/discovery.js"></script>${active === 'login' ? '<script defer src="/auth.js"></script>' : ''}${active === 'profile' ? '<script defer src="/profile.js"></script>' : ''}${album ? '<script defer src="/gallery.js"></script>' : ''}${active === 'minicamp' ? '<script defer src="/recap.js"></script>' : ''}${active === 'search' ? '<script type="module" src="/search.js"></script>' : ''}${workshop ? '<script defer src="/workshop.js"></script>' : ''}${!active ? '<script defer src="/hero.js"></script><script defer src="/home-playground.js"></script><script defer src="/home-experiment.js"></script>' : ''}</head><body id="top" data-page="${active || 'home'}">${header(active)}<main id="main">${body}</main>${footer(active)}${dialogs()}</body></html>`;
 }
